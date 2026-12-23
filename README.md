@@ -1,5 +1,5 @@
-![](media/banner-2e7c687d38.png)
-![](media/badges-en-ec1c57158c.png)
+![](media/banner-52dee990a1.png)
+![](media/badges-en-48dc8e16ab.png)
 
 Tools for people who make MISERY mods: see what you look at and which widgets are on screen, run Lua on the game thread, jump around the map safely and reload your local mods without restarting.
 
@@ -34,6 +34,7 @@ Tools for people who make MISERY mods: see what you look at and which widgets ar
 - [Quick Use Wheel: Food, Drinks and Meds on a Key](https://steamcommunity.com/sharedfiles/filedetails/?id=3853765178)
 - [Survival Tuning: Needs Drain, Stack Size and Weapon Sway Sliders](https://steamcommunity.com/sharedfiles/filedetails/?id=3853765196)
 - [Zone Director: Distress Signals, Hunting Packs, Storm Fronts and Guarded Stashes](https://steamcommunity.com/sharedfiles/filedetails/?id=3853765212)
+- [Ambience: Horror Sounds for Night, Storms, Bunkers and Emissions](https://steamcommunity.com/sharedfiles/filedetails/?id=3861469394)
 
 ## Source and issues
 [github.com/SkillerDankOP/misery-dev-tools](https://github.com/SkillerDankOP/misery-dev-tools)

@@ -1,6 +1,5 @@
 local Inspect = require("inspect")
 local Teleport = require("teleport")
-local Panel = require("panel")
 
 local T = Hub.translate({ ru = {
     ["Dev Tools"] = "Инструменты разработчика",
@@ -17,6 +16,8 @@ local T = Hub.translate({ ru = {
     ["Widgets on screen"] = "Виджеты на экране",
     ["Mod log"] = "Журнал модов",
     ["Console output"] = "Вывод консоли",
+    ["Text styles"] = "Стили текста",
+    ["No frame"] = "Без рамки",
     ["Next panel view"] = "Следующий вид панели",
     ["Next widget"] = "Следующий виджет",
     ["Write the details to a file"] = "Записать подробности в файл",
@@ -57,7 +58,7 @@ local settings = Hub.settings({
       choices = { { value = "always", label = "Always" }, { value = "hud", label = "On screen" }, { value = "inventory", label = "With the inventory" }, { value = "off", label = "Off" } } },
     { key = "panelKey", label = "Show or hide the panel", type = "keybind", default = "Ctrl+F7", group = "Inspector" },
     { key = "view", label = "Panel shows", type = "choice", default = "look", group = "Inspector",
-      choices = { { value = "look", label = "What I look at" }, { value = "widgets", label = "Widgets on screen" }, { value = "log", label = "Mod log" }, { value = "console", label = "Console output" } } },
+      choices = { { value = "look", label = "What I look at" }, { value = "widgets", label = "Widgets on screen" }, { value = "log", label = "Mod log" }, { value = "console", label = "Console output" }, { value = "styles", label = "Text styles" } } },
     { key = "viewKey", label = "Next panel view", type = "keybind", default = "", group = "Inspector" },
     { key = "widgetKey", label = "Next widget", type = "keybind", default = "", group = "Inspector" },
     { key = "dump", label = "Write the details to a file", type = "button", text = "Write", group = "Inspector",
@@ -74,13 +75,14 @@ local settings = Hub.settings({
     { key = "reloadNow", label = "Reload local mods now", type = "button", text = "Reload", group = "Log and reload" },
 })
 
-local VIEWS = { "look", "widgets", "log", "console" }
+local VIEWS = { "look", "widgets", "log", "console", "styles" }
 local REFRESH_MS, COMMAND_MS, WIDGET_SECONDS = 500, 500, 5
 local LOG_LINES, WIDGET_LINES, TREE_LINES, TEXT_LIMIT = 14, 10, 14, 110
 local INSTRUCTION_LIMIT = 5e7
 
-local panel = Hub.layout.panel({
-    id = "inspector", title = T("Dev Tools"), edge = "left", order = 90,
+local plain = Hub.view.panel({ id = "styles", edge = "bottomright", order = 90, frame = false })
+local panel = Hub.view.panel({
+    id = "inspector", title = T("Dev Tools"), edge = "left", order = 90, step = "small",
     settings = settings, modeKey = "panel", toggleKey = "panelKey", cycle = { "always", "off" },
     labels = { always = T("Always"), hud = T("On screen"), inventory = T("With the inventory"), off = T("Off") },
 })
@@ -191,7 +193,7 @@ local function lookLines()
         return lines
     end
     local actor = seen.actor
-    lines[#lines + 1] = { text = T("Looking at %s (%s)", Inspect.shortName(actor), Inspect.className(actor)), tone = "title" }
+    lines[#lines + 1] = { text = T("Looking at %s (%s)", Inspect.shortName(actor), Inspect.className(actor)), tone = "heading" }
     lines[#lines + 1] = { text = clip(Inspect.fullName(actor)), tone = "dim" }
     if seen.component then
         lines[#lines + 1] = { text = clip("Component " .. Inspect.shortName(seen.component) .. " (" .. Inspect.className(seen.component) .. ")") }
@@ -205,12 +207,12 @@ end
 
 local function widgetLines()
     local widgets = refreshWidgets(false)
-    local lines = { { text = T("Widgets on screen: %d", #widgets), tone = "title" } }
+    local lines = { { text = T("Widgets on screen: %d", #widgets), tone = "heading" } }
     local first = math.max(1, math.min(state.widgetIndex - 2, #widgets - WIDGET_LINES + 1))
     for index = first, math.min(#widgets, first + WIDGET_LINES - 1) do
         local widget = widgets[index]
         local visibility = Inspect.visibility[Inspect.try(function() return widget:GetVisibility() end) or -1] or "?"
-        lines[#lines + 1] = { text = (index == state.widgetIndex and "> " or "  ") .. Inspect.className(widget) .. "  " .. visibility, tone = index == state.widgetIndex and "attention" or "normal" }
+        lines[#lines + 1] = { text = (index == state.widgetIndex and "> " or "  ") .. Inspect.className(widget) .. "  " .. visibility, tone = index == state.widgetIndex and "warning" or "text" }
     end
     local widget = selectedWidget()
     if widget then
@@ -223,7 +225,7 @@ end
 local function logLines()
     local lines = {}
     for _, entry in ipairs(Hub.dev.log(LOG_LINES)) do
-        lines[#lines + 1] = { text = clip(entry.time .. " " .. entry.source .. ": " .. entry.text), tone = entry.severity == "error" and "error" or (entry.severity == "warning" and "attention" or "normal") }
+        lines[#lines + 1] = { text = clip(entry.time .. " " .. entry.source .. ": " .. entry.text), tone = entry.severity == "error" and "danger" or (entry.severity == "warning" and "warning" or "text") }
     end
     return lines
 end
@@ -231,13 +233,20 @@ end
 local function consoleLines()
     local last = state.console
     if not last then return { { text = T("Console: nothing run yet"), tone = "dim" } } end
-    local lines = { { text = clip("> " .. last.code), tone = "title" } }
+    local lines = { { text = clip("> " .. last.code), tone = "heading" } }
     for index = 1, math.min(#last.output, LOG_LINES - 2) do lines[#lines + 1] = { text = clip(last.output[index]) } end
-    lines[#lines + 1] = { text = clip((last.ok and "= " or "error: ") .. last.text), tone = last.ok and "attention" or "error" }
+    lines[#lines + 1] = { text = clip((last.ok and "= " or "error: ") .. last.text), tone = last.ok and "good" or "danger" }
     return lines
 end
 
-local BUILDERS = { look = lookLines, widgets = widgetLines, log = logLines, console = consoleLines }
+local function styleLines()
+    local lines = {}
+    for _, step in ipairs({ "large", "heading", "body", "small" }) do lines[#lines + 1] = { text = step .. " 0123 MISERY", step = step } end
+    for _, tone in ipairs(Hub.view.tones()) do lines[#lines + 1] = { text = tone .. ": the quick brown fox, 12:45", tone = tone, step = "body" } end
+    return lines
+end
+
+local BUILDERS = { look = lookLines, widgets = widgetLines, log = logLines, console = consoleLines, styles = styleLines }
 
 local function currentView()
     return state.view or settings.view
@@ -245,11 +254,16 @@ end
 
 local function refresh()
     local allowed = panel.allowed()
-    if not allowed and not Panel.built() then return end
-    local hud = Inspect.try(function() return Hub.player().PlayerHUD end)
-    if not Inspect.valid(hud) then return end
-    local lines = allowed and (BUILDERS[currentView()] or lookLines)() or {}
-    Panel.show(panel, hud, lines)
+    if allowed and currentView() == "styles" then
+        plain.show({ { text = T("No frame"), tone = "heading", step = "heading" }, { text = "text 12:45" }, { text = "danger 12:45", tone = "danger" } })
+    else
+        plain.hide()
+    end
+    if not allowed then
+        panel.hide()
+        return
+    end
+    panel.show((BUILDERS[currentView()] or lookLines)())
 end
 
 local function nextView()
@@ -391,12 +405,10 @@ LoopInGameThreadWithDelay(COMMAND_MS, function()
     if state.consoleWanted and inventoryOpen() then openConsole() end
     pollCommand()
 end)
-Hub.onUnload(function() Panel.destroy(panel) end)
-
 Hub.share({
     debug = function()
         return {
-            view = currentView(), panel = settings.panel, shown = panel.visible(), lines = Panel.texts(),
+            view = currentView(), panel = settings.panel, shown = panel.visible(), lines = panel.debug().rows,
             console = state.console and { code = state.console.code, ok = state.console.ok, text = state.console.text } or nil,
             teleport = state.teleport, widgets = #state.widgets, where = Teleport.where(),
         }
